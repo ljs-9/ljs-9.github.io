@@ -67,12 +67,30 @@
     "year": "2026",
     "journal": "Pacific-Basin Finance Journal, 103074, 2026",
     "pages": "",
-    "citations": 1,
+    "citations": 2,
     "doi": "10.1016/j.pacfin.2026.103074",
     "pdf": "papers/Beyond market stress Incremental long-term information in geopolitical tension for gold volatility.pdf",
     "image": "images/publications/Incremental long-term information in geopolitical tension for gold volatility.png",
     "attachments": [],
     "scholar": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=UdIP7WoAAAAJ&citation_for_view=UdIP7WoAAAAJ:UeHWp8X0CEIC"
+  },
+  {
+    "title": "Geopolitical risk and long-term stock market volatility: evidence from the Korean Peninsula using a GJR-GARCH-MIDAS framework",
+    "authors": "S Li, Y Liu",
+    "year": "2026",
+    "journal": "Applied Economics Letters, 1-6, 2026",
+    "pages": "",
+    "citations": 1,
+    "doi": "10.1080/13504851.2025.2612066",
+    "pdf": "papers/Geopolitical risk and long-term stock market volatility  evidence from the Korean Peninsula using a GJR-GARCH-MIDAS framework.pdf",
+    "image": "",
+    "attachments": [
+      {
+        "label": "Supplementary",
+        "file": "attachments/publications/Evidence from the Korean Peninsula Using a GJR-GARCH-MIDAS Framework.docx"
+      }
+    ],
+    "scholar": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=UdIP7WoAAAAJ&citation_for_view=UdIP7WoAAAAJ:2osOgNQ5qMEC"
   },
   {
     "title": "Supply-side risks in localized housing markets: Evidence from apartment development in China’s third-tier cities",
@@ -99,23 +117,5 @@
     "image": "",
     "attachments": [],
     "scholar": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=UdIP7WoAAAAJ&citation_for_view=UdIP7WoAAAAJ:eQOLeE2rZwMC"
-  },
-  {
-    "title": "Geopolitical risk and long-term stock market volatility: evidence from the Korean Peninsula using a GJR-GARCH-MIDAS framework",
-    "authors": "S Li, Y Liu",
-    "year": "2026",
-    "journal": "Applied Economics Letters, 1-6, 2026",
-    "pages": "",
-    "citations": 0,
-    "doi": "10.1080/13504851.2025.2612066",
-    "pdf": "papers/Geopolitical risk and long-term stock market volatility  evidence from the Korean Peninsula using a GJR-GARCH-MIDAS framework.pdf",
-    "image": "",
-    "attachments": [
-      {
-        "label": "Supplementary",
-        "file": "attachments/publications/Evidence from the Korean Peninsula Using a GJR-GARCH-MIDAS Framework.docx"
-      }
-    ],
-    "scholar": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=UdIP7WoAAAAJ&citation_for_view=UdIP7WoAAAAJ:2osOgNQ5qMEC"
   }
 ]
