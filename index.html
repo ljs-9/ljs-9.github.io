@@ -301,7 +301,17 @@
     }
 
     .education-item {
+      display: flex;
+      align-items: baseline;
+      gap: 4px 24px;
       margin-bottom: 18px;
+    }
+
+    .education-period {
+      color: var(--accent-dark);
+      font-size: 0.94rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .education-item strong {
@@ -310,7 +320,7 @@
       margin-bottom: 4px;
     }
 
-    .education-item span {
+    .education-institution {
       display: block;
       color: var(--muted);
     }
@@ -328,6 +338,13 @@
       color: var(--light-muted);
       text-align: center;
       font-size: 0.9rem;
+    }
+
+    @media (max-width: 640px) {
+      .education-item {
+        flex-direction: column;
+        align-items: flex-start;
+      }
     }
 
     @media (max-width: 860px) {
@@ -575,8 +592,11 @@
           ? profile.education
               .map(item => `
                 <div class="education-item">
-                  <strong>${escapeHTML(item.degree || "")}</strong>
-                  <span>${escapeHTML(item.institution || "")}</span>
+                  ${item.period ? `<span class="education-period">${escapeHTML(item.period)}</span>` : ""}
+                  <div>
+                    <strong>${escapeHTML(item.degree || "")}</strong>
+                    <span class="education-institution">${escapeHTML(item.institution || "")}</span>
+                  </div>
                 </div>
               `)
               .join("")
