@@ -64,12 +64,9 @@
   ],
   "education": [
     {
+      "period": "2021.03-2024.08",
       "degree": "Ph.D. in Financial Management",
       "institution": "School of Business Administration, Dankook University, Yongin, Republic of Korea"
-    },
-    {
-      "degree": "Research Training",
-      "institution": "Financial economics, volatility modelling, macro-finance, and empirical asset pricing"
     }
   ]
 }
