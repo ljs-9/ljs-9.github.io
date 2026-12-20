@@ -286,6 +286,7 @@
     }
 
     .journal-index {
+      overflow-wrap: anywhere;
       padding: 2px 7px;
       border: 1px solid #bfd5ec;
       border-radius: 5px;
@@ -1312,28 +1313,50 @@ body footer {
       return links.length ? `<div class="publication-links">${links.join("")}</div>` : "";
     }
 
-    // Journal coverage checked in December 2026. Keep it outside the daily Scholar export.
-    const journalIndexes = new Map([
-      ["10.1057/s41599-025-06027-9", "SSCI&AHCI; JCR Q1"],
-      ["10.1080/13504851.2025.2534501", "SSCI; JCR Q3"],
-      ["10.1080/13504851.2025.2612066", "SSCI; JCR Q3"],
-      ["10.1080/13504851.2026.2774413", "SSCI; JCR Q3"],
-      ["10.1080/1540496x.2025.2604591", "SSCI; JCR Q1"],
-      ["10.1016/j.iref.2026.104918", "SSCI; JCR Q1"],
-      ["10.1016/j.pacfin.2026.103074", "SSCI; JCR Q1"],
-      ["10.1016/j.eap.2026.10.040", "SSCI; JCR Q1"],
-      ["10.2478/remav-2027-0001", "ESCI; JCR Q3"],
-    ]);
+    // Edit data/journal-indexes.json independently of the daily Scholar export.
+    const journalIndexes = new Map();
+
+    function doiKey(doi) {
+      return String(doi || "").trim().toLowerCase()
+        .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/, "");
+    }
+
+    async function loadJournalIndexes() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch("./data/journal-indexes.json", {
+          cache: "no-store", signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const labels = await response.json();
+        if (!labels || typeof labels !== "object" || Array.isArray(labels)) {
+          throw new Error("Expected a JSON object mapping DOIs to labels");
+        }
+        for (const [doi, label] of Object.entries(labels)) {
+          const key = doiKey(doi);
+          if (key && typeof label === "string" && label.trim()) {
+            journalIndexes.set(key, label.trim());
+          }
+        }
+      } catch (error) {
+        console.warn("Journal labels unavailable. Check data/journal-indexes.json.", error);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
 
     function formatPublicationMeta(pub) {
-      const doi = String(pub.doi || "").trim().toLowerCase()
-        .replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "");
-      const index = journalIndexes.get(doi);
+      const index = journalIndexes.get(doiKey(pub.doi));
       const parts = [];
 
       if (index) {
-        const name = index === "SSCI" ? "Social Sciences Citation Index" : "Emerging Sources Citation Index";
-        parts.push(`<abbr class="journal-index journal-index--${index.toLowerCase()}" title="Journal indexed in ${name}">${index}</abbr>`);
+        const variant = /^ESCI\b/i.test(index) ? " journal-index--esci" : "";
+        const description = index
+          .replace(/\bSSCI\b/gi, "Social Sciences Citation Index")
+          .replace(/\bAHCI\b/gi, "Arts & Humanities Citation Index")
+          .replace(/\bESCI\b/gi, "Emerging Sources Citation Index");
+        parts.push(`<abbr class="journal-index${variant}" title="${escapeHTML(description)}">${escapeHTML(index)}</abbr>`);
       }
 
       const count = String(pub.citations ?? "").trim();
@@ -1489,6 +1512,7 @@ body footer {
     }
 
     async function loadPublications() {
+      const indexesReady = loadJournalIndexes();
       try {
         let response;
         const controller = new AbortController();
@@ -1507,6 +1531,7 @@ body footer {
         }
 
         const data = await response.json();
+        await indexesReady;
 
         if (!Array.isArray(data) || data.length === 0) {
           const cached = readCachedPublications();
@@ -1524,6 +1549,7 @@ body footer {
         renderPublications(data);
       } catch (error) {
         console.error("Error loading publications:", error);
+        await indexesReady;
 
         const cached = readCachedPublications();
 
