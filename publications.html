@@ -310,6 +310,14 @@
       color: #17243a;
     }
 
+    .publication-authors .corresponding-author {
+      color: var(--accent-dark);
+      line-height: 0;
+      margin-left: 0.06em;
+      text-decoration: none;
+      cursor: help;
+    }
+
     .publication-links,
     .publication-meta,
     .publication-labels {
@@ -1415,11 +1423,22 @@ body footer {
     }
 
     function formatAuthors(pub, details) {
-      const names = [details.authors, pub.crossref?.authors]
+      const byline = [details.authors, pub.crossref?.authors]
         .find(list => Array.isArray(list) && list.length) || String(pub.authors || "").split(",");
-      return names.map(name => String(name).trim()).filter(Boolean).map(name => {
-        const text = escapeHTML(name).replace(/ /g, "&nbsp;");
-        return /^Shun Li(?:\s*[*＊])?$/i.test(name) ? `<strong>${text}</strong>` : text;
+      const names = byline.map(name => String(name).trim()).filter(Boolean);
+      const star = /\s*[*＊]+$/;
+      // A manually starred byline overrides all automatic flags for the paper.
+      const manual = names.some(name => star.test(name));
+      const automatic = [pub.crossref?.corresponding_authors, pub.openalex?.corresponding_authors]
+        .find(list => Array.isArray(list) && list.length) || [];
+      return names.map(raw => {
+        const name = raw.replace(star, "");
+        const marked = manual ? star.test(raw)
+          : automatic.includes(name) && names.indexOf(name) === names.lastIndexOf(name);
+        const marker = marked
+          ? '<sup class="corresponding-author" title="Corresponding author" aria-label="Corresponding author">*</sup>' : "";
+        const text = escapeHTML(name).replace(/ /g, "&nbsp;") + marker;
+        return /^Shun Li$/i.test(name) ? `<strong>${text}</strong>` : text;
       }).join(", ");
     }
 

@@ -620,6 +620,19 @@ def crossref_metadata(work: dict, cached: dict, scholar_authors: str) -> dict:
     }
     metadata = dict(cached)
     metadata.update({key: value for key, value in fields.items() if value})
+    if names:
+        # An ordinary author role or sequence="first" says nothing about correspondence.
+        corresponding = []
+        for name, author in zip(names, work["author"]):
+            roles = author.get("role")
+            if isinstance(roles, list) and any(
+                isinstance(role, dict) and role.get("role") == "corresponding-author"
+                for role in roles
+            ):
+                corresponding.append(name)
+        metadata.pop("corresponding_authors", None)
+        if corresponding and all(names.count(name) == 1 for name in corresponding):
+            metadata["corresponding_authors"] = corresponding
     if fields["authors"] and fields["journal"]:
         # Recheck online-first articles more often as volumes and pages are assigned.
         days = 90 if metadata.get("volume") and metadata.get("pages") else 7
@@ -678,6 +691,72 @@ class Crossref:
         except (requests.RequestException, KeyError, TypeError, ValueError) as error:
             print(f"Crossref unavailable for {title} ({type(error).__name__}). Will retry next sync.")
             return doi, cached
+
+
+def openalex_correspondents(work: dict, doi: str, names: list) -> list | None:
+    """Use explicit flags only when the DOI and the complete byline agree."""
+    if not isinstance(work, dict) or normalise_doi(work.get("doi")) != doi:
+        return None
+    rows = work.get("authorships")
+    if not isinstance(rows, list) or len(rows) != len(names):
+        return None
+    by_name = {match_key(name): name for name in names}
+    if "" in by_name or len(by_name) != len(names):
+        return None
+    corresponding = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("is_corresponding"), bool):
+            return None
+        # Use the name printed on this work, not the author's global profile name.
+        name = by_name.pop(match_key(row.get("raw_author_name")), None)
+        if not name:
+            return None
+        if row.get("is_corresponding") is True:
+            corresponding.append(name)
+    return corresponding
+
+
+def enrich_correspondence(publications: list, old_data: dict) -> None:
+    """Supplement missing Crossref roles independently of Scholar citation updates."""
+    today = datetime.now(timezone.utc).date()
+    deadline = time.monotonic() + 60
+    next_request = 0
+    for pub in publications:
+        metadata = pub.get("crossref", {})
+        doi, names = pub.get("doi"), metadata.get("authors")
+        if not doi or not names or metadata.get("corresponding_authors"):
+            continue
+
+        previous = old_data.get(normalise_title_key(pub["title"]), {})
+        cached = previous.get("openalex")
+        if (isinstance(cached, dict) and normalise_doi(previous.get("doi")) == doi
+                and previous.get("crossref", {}).get("authors") == names):
+            pub["openalex"] = cached
+            if str(cached.get("refresh_after") or "") > today.isoformat():
+                continue
+
+        if time.monotonic() >= deadline:
+            continue
+        try:
+            time.sleep(max(0, next_request - time.monotonic()))
+            next_request = time.monotonic() + 1.1
+            response = requests.get(
+                "https://api.openalex.org/works/doi:" + quote(doi, safe="/"),
+                params={"select": "doi,authorships"}, timeout=8,
+                headers={"User-Agent": "ljs-9.github.io/1.0 (+https://ljs-9.github.io/publications.html)"},
+            )
+            if response.status_code in (401, 403, 429):
+                deadline = 0
+            response.raise_for_status()
+            corresponding = openalex_correspondents(response.json(), doi, names)
+            if corresponding is None:
+                continue
+            pub["openalex"] = {
+                "corresponding_authors": corresponding,
+                "refresh_after": (today + timedelta(days=90 if corresponding else 7)).isoformat(),
+            }
+        except (requests.RequestException, ValueError) as error:
+            print(f"OpenAlex unavailable for {doi} ({type(error).__name__}). Will retry next sync.")
 
 
 def fetch_scholar_data_from_serpapi(scholar_id: str) -> dict:
@@ -935,6 +1014,7 @@ def main():
         if normalised["title"]:
             publications.append(normalised)
 
+    enrich_correspondence(publications, old_data)
     save_publications_safely(publications, OUTPUT_PATH, TEMP_PATH)
     save_scholar_metrics_safely(scholar_data, scholar_id, METRICS_PATH, METRICS_TEMP_PATH)
 
