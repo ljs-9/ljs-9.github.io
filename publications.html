@@ -1415,18 +1415,24 @@ body footer {
     }
 
     function formatAuthors(pub, details) {
-      const names = Array.isArray(details.authors) && details.authors.length
-        ? details.authors : String(pub.authors || "").split(",");
+      const names = [details.authors, pub.crossref?.authors]
+        .find(list => Array.isArray(list) && list.length) || String(pub.authors || "").split(",");
       return names.map(name => String(name).trim()).filter(Boolean).map(name => {
         const text = escapeHTML(name).replace(/ /g, "&nbsp;");
-        return name === "Shun Li" ? `<strong>${text}</strong>` : text;
+        return /^Shun Li(?:\s*[*＊])?$/i.test(name) ? `<strong>${text}</strong>` : text;
       }).join(", ");
     }
 
     function formatJournal(pub, details, year) {
+      const crossref = pub.crossref || {};
       const source = String(pub.journal || "").trim();
-      const journal = details.journal || source.replace(/,?\s+\d{4}$/, "");
-      const pages = details.details || pub.pages;
+      const journal = details.journal || crossref.journal || source.replace(/,?\s+\d{4}$/, "");
+      const issue = crossref.issue ? `(${crossref.issue})` : "";
+      const volume = (crossref.volume || "") + issue;
+      const range = String(crossref.pages || "").replace(/(\d)\s*-\s*(?=\d)/g, "$1–");
+      const autoDetails = (details.journal || crossref.journal)
+        ? [volume, range].filter(Boolean).join(", ") : "";
+      const pages = details.details || pub.pages || autoDetails;
       const location = pages ? `, ${escapeHTML(pages)}` : "";
       return journal ? `<em>${escapeHTML(journal)}</em>${location} (${escapeHTML(year)})` : "";
     }

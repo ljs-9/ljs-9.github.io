@@ -2,8 +2,9 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
+from html import unescape
 from urllib.parse import quote
 
 import requests
@@ -144,16 +145,6 @@ def build_old_data_map(old_publications: list) -> dict:
             old_data[key] = pub
 
     return old_data
-
-
-def clean_text(text: str) -> str:
-    """
-    Clean text for CrossRef queries.
-    """
-    if not text:
-        return ""
-
-    return re.sub(r"[^A-Za-z0-9\s\-&:]", "", str(text)).strip()
 
 
 def normalise_local_pdf_path(pdf: str) -> str:
@@ -550,57 +541,143 @@ def find_matching_attachments(title: str, attachment_files: list) -> list:
     return []
 
 
-def fetch_doi_from_crossref(title: str, authors: str = "", year: str = "") -> str:
-    """
-    Fetch DOI from CrossRef using title, author, and year.
+def normalise_doi(value) -> str:
+    doi = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", str(value or "").strip().lower())
+    return doi if re.fullmatch(r"10\.\d{4,9}/\S+", doi) else ""
 
-    If no reliable DOI is found, return an empty string instead of failing the
-    whole update process.
-    """
-    title_clean = clean_text(title)
-    author_first = authors.split(",")[0].strip() if authors else ""
 
-    if not title_clean:
+def crossref_text(value) -> str:
+    """Crossref titles can contain XML markup, HTML entities or lists of translations."""
+    if isinstance(value, list):
+        value = value[0] if value else ""
+    if not isinstance(value, (str, int)) or isinstance(value, bool):
         return ""
+    return " ".join(unescape(re.sub(r"<[^>]+>", "", str(value))).split())
 
-    queries = [
-        f"{title_clean} {author_first} {year}".strip(),
-        title_clean,
-    ]
 
-    for query in queries:
+def match_key(value) -> str:
+    # Treat "US" and "U.S." alike, without discarding non-Latin titles.
+    return "".join(c for c in crossref_text(value).casefold() if c.isalnum())
+
+
+def matching_work(item: dict, title: str, first_author: str) -> bool:
+    if not isinstance(item, dict) or not normalise_doi(item.get("DOI")):
+        return False
+    if item.get("type") != "journal-article":
+        return False
+    found = match_key(item.get("title"))
+    if not found or match_key(title) not in (found, found + match_key(item.get("subtitle"))):
+        return False
+
+    if not first_author:
+        return True
+    authors = item.get("author")
+    if not isinstance(authors, list) or not authors or not isinstance(authors[0], dict):
+        return False
+    first = authors[0]
+    family = crossref_text(first.get("family"))
+    given = match_key(first.get("given"))
+    name = match_key(first_author)
+    if not family:
+        return name == match_key(first.get("name"))
+    surname = " ".join(first_author.split()[-len(family.split()):])
+    return match_key(surname) == match_key(family) and (not given or name.startswith(given[0]))
+
+
+def crossref_authors(authors) -> list:
+    """Only use a complete ordered byline. Do not guess names from initials."""
+    if not isinstance(authors, list):
+        return []
+    names = []
+    for author in authors:
+        if not isinstance(author, dict):
+            return []
+        given = crossref_text(author.get("given"))
+        family = crossref_text(author.get("family"))
+        if given and family:
+            if not any(len(word) > 1 for word in re.findall(r"[^\W\d_]+", given)):
+                return []
+            names.append(f"{given} {family}")
+        elif crossref_text(author.get("name")):
+            names.append(crossref_text(author["name"]))
+        else:
+            return []
+    return names
+
+
+def crossref_metadata(work: dict, cached: dict, scholar_authors: str) -> dict:
+    """Keep the last good fields if a later deposit is incomplete."""
+    names = crossref_authors(work.get("author"))
+    listed = [name for name in scholar_authors.split(",") if match_key(name)]
+    if len(names) < max(len(listed), len(cached.get("authors", []))):
+        names = []
+    fields = {
+        "authors": names,
+        "journal": crossref_text(work.get("container-title")),
+        "volume": crossref_text(work.get("volume")),
+        "issue": crossref_text(work.get("issue")),
+        "pages": crossref_text(work.get("page")) or crossref_text(work.get("article-number")),
+    }
+    metadata = dict(cached)
+    metadata.update({key: value for key, value in fields.items() if value})
+    if fields["authors"] and fields["journal"]:
+        # Recheck online-first articles more often as volumes and pages are assigned.
+        days = 90 if metadata.get("volume") and metadata.get("pages") else 7
+        refresh = datetime.now(timezone.utc).date() + timedelta(days=days)
+        metadata["refresh_after"] = refresh.isoformat()
+    return metadata
+
+
+class Crossref:
+    """Bound optional lookups so an outage cannot consume the Scholar job's time budget."""
+
+    def __init__(self):
+        self.deadline = time.monotonic() + 120
+        self.next_request = 0
+
+    def lookup(self, doi: str, title: str, authors: str, cached: dict) -> tuple[str, dict]:
+        today = datetime.now(timezone.utc).date().isoformat()
+        refresh_after = str(cached.get("refresh_after") or "")
+        if doi and cached.get("authors") and cached.get("journal") and refresh_after > today:
+            return doi, cached
+        if not title or time.monotonic() >= self.deadline:
+            return doi, cached
+
+        first = authors.split(",")[0].strip()
+        url = "https://api.crossref.org/works"
+        params = {}
+        if doi:
+            url += "/" + quote(doi, safe="/")
+        else:
+            params = {"query.bibliographic": title, "rows": 5}
+            if first:
+                params["query.author"] = first
+
         try:
-            url = (
-                "https://api.crossref.org/works"
-                f"?query={quote(query)}&rows=1"
+            time.sleep(max(0, self.next_request - time.monotonic()))
+            self.next_request = time.monotonic() + 1.1
+            response = requests.get(
+                url, params=params, timeout=10,
+                headers={"User-Agent": "ljs-9.github.io/1.0 (+https://ljs-9.github.io/publications.html)"},
             )
-
-            response = requests.get(url, timeout=15)
-
-            if response.status_code != 200:
-                print(f"⚠️ CrossRef request failed ({response.status_code}) for: {title}")
-                continue
-
-            items = response.json().get("message", {}).get("items", [])
-
-            if not items:
-                continue
-
-            item = items[0]
-            doi = item.get("DOI", "")
-            found_title = item.get("title", [""])[0]
-
-            if doi:
-                print(f"✅ Found DOI for: {title}")
-                print(f"   DOI: {doi}")
-                print(f"   Matched title: {found_title}")
-                return doi
-
-        except Exception as e:
-            print(f"⚠️ Error while fetching DOI for '{title}': {e}")
-
-    print(f"❌ No DOI match found for: {title}")
-    return ""
+            if response.status_code in (403, 429):
+                self.deadline = 0
+            response.raise_for_status()
+            message = response.json()["message"]
+            items = [message] if doi else message["items"]
+            # Search results already include work metadata. Never trust rank alone.
+            matches = {
+                normalise_doi(item["DOI"]): item for item in items
+                if matching_work(item, title, first)
+            }
+            if len(matches) != 1 or (doi and doi not in matches):
+                print(f"No unambiguous Crossref match for {title}. Keeping existing data.")
+                return doi, cached
+            found, work = matches.popitem()
+            return found, crossref_metadata(work, cached, authors)
+        except (requests.RequestException, KeyError, TypeError, ValueError) as error:
+            print(f"Crossref unavailable for {title} ({type(error).__name__}). Will retry next sync.")
+            return doi, cached
 
 
 def fetch_scholar_data_from_serpapi(scholar_id: str) -> dict:
@@ -737,7 +814,8 @@ def normalise_publication(
     image_files: list,
     attachment_files: list,
     index: int,
-    total: int
+    total: int,
+    crossref: Crossref,
 ) -> dict:
     """
     Convert SerpAPI publication data into the website JSON format.
@@ -763,7 +841,7 @@ def normalise_publication(
     title_key = normalise_title_key(title)
     old_pub = old_data.get(title_key, {})
 
-    old_doi = str(old_pub.get("doi", "")).strip()
+    old_doi = normalise_doi(old_pub.get("doi"))
     old_pdf = normalise_local_pdf_path(str(old_pub.get("pdf", "")).strip())
     old_scholar = str(old_pub.get("scholar", "")).strip()
     old_pages = str(old_pub.get("pages", "")).strip()
@@ -779,13 +857,10 @@ def normalise_publication(
     matched_attachments = find_matching_attachments(title, attachment_files)
     attachments = matched_attachments or old_attachments
 
-    if old_doi:
-        doi = old_doi
-        print(f"[{index}/{total}] Cached DOI found for: {title}")
-    else:
-        print(f"[{index}/{total}] Fetching DOI for: {title}")
-        doi = fetch_doi_from_crossref(title, authors, year)
-        time.sleep(1.5)
+    doi = normalise_doi(pub.get("doi")) or old_doi
+    cached = old_pub.get("crossref") if doi and doi == old_doi else None
+    print(f"[{index}/{total}] {title}")
+    doi, metadata = crossref.lookup(doi, title, authors, cached if isinstance(cached, dict) else {})
 
     return {
         "title": title,
@@ -795,6 +870,7 @@ def normalise_publication(
         "pages": old_pages,
         "citations": citations,
         "doi": doi,
+        **({"crossref": metadata} if metadata else {}),
         "pdf": pdf_path,
         "image": image_path,
         "attachments": attachments,
@@ -842,6 +918,7 @@ def main():
     articles = scholar_data["articles"]
 
     publications = []
+    crossref = Crossref()
 
     for i, pub in enumerate(articles, start=1):
         normalised = normalise_publication(
@@ -852,6 +929,7 @@ def main():
             attachment_files=attachment_files,
             index=i,
             total=len(articles),
+            crossref=crossref,
         )
 
         if normalised["title"]:
