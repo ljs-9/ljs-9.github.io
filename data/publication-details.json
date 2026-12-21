@@ -1,46 +1,46 @@
 {
   "10.1057/s41599-025-06027-9": {
-    "authors": ["Yang Liu", "Sameer Kumar", "Huiqing Liu", "Shun Li", "Ziyun Zhou"],
+    "authors": ["Yang Liu", "Sameer Kumar*", "Huiqing Liu", "Shun Li", "Ziyun Zhou"],
     "journal": "Humanities and Social Sciences Communications",
     "details": "12(1), 1739"
   },
   "10.1080/13504851.2025.2534501": {
-    "authors": ["Shun Li", "Yang Liu"],
+    "authors": ["Shun Li", "Yang Liu*"],
     "journal": "Applied Economics Letters",
     "details": "33(19), 3893–3899"
   },
   "10.1016/j.iref.2026.104918": {
-    "authors": ["Shun Li", "Yang Liu"],
+    "authors": ["Shun Li", "Yang Liu*"],
     "journal": "International Review of Economics & Finance",
     "details": "106, 104918"
   },
   "10.1080/1540496x.2025.2604591": {
-    "authors": ["Hankil Kang", "Shun Li"],
+    "authors": ["Hankil Kang", "Shun Li*"],
     "journal": "Emerging Markets Finance and Trade",
     "details": "62(11), 4008–4019"
   },
   "10.1016/j.pacfin.2026.103074": {
-    "authors": ["Yang Liu", "Shun Li"],
+    "authors": ["Yang Liu", "Shun Li*"],
     "journal": "Pacific-Basin Finance Journal",
     "details": "96, 103074"
   },
   "10.1080/13504851.2025.2612066": {
-    "authors": ["Shun Li", "Yang Liu"],
+    "authors": ["Shun Li", "Yang Liu*"],
     "journal": "Applied Economics Letters",
     "details": "1–6",
     "pdf": "papers/Geopolitical risk and long-term stock market volatility  evidence from the Korean Peninsula using a GJR-GARCH-MIDAS framework.pdf"
   },
   "10.2478/remav-2027-0001": {
-    "authors": ["Huiqing Liu", "Yang Liu", "Xinyang Guo", "Shun Li"],
+    "authors": ["Huiqing Liu", "Yang Liu*", "Xinyang Guo", "Shun Li"],
     "journal": "Real Estate Management and Valuation"
   },
   "10.1080/13504851.2026.2774413": {
-    "authors": ["Huiqing Liu", "Xinyang Guo", "Guirong Fan", "Shun Li", "Yang Liu"],
+    "authors": ["Huiqing Liu", "Xinyang Guo", "Guirong Fan", "Shun Li", "Yang Liu*"],
     "journal": "Applied Economics Letters",
     "details": "1–6"
   },
   "10.1016/j.eap.2026.10.040": {
-    "authors": ["Shasha Wu", "Yang Liu", "Shun Li", "Fumitaka Furuoka"],
+    "authors": ["Shasha Wu", "Yang Liu*", "Shun Li", "Fumitaka Furuoka"],
     "journal": "Economic Analysis and Policy",
     "details": "94, 2360–2384"
   }
