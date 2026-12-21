@@ -190,21 +190,18 @@
 
     .publication-item {
       display: grid;
-      grid-template-columns: 180px minmax(0, 1fr);
-      gap: 22px;
+      grid-template-columns: 164px minmax(0, 1fr);
+      gap: 24px;
       align-items: start;
-      margin-bottom: 22px;
-      padding: 18px 0 22px;
-      border-bottom: 1px solid rgba(120, 140, 170, 0.14);
-    }
-
-    .publication-item:first-child {
-      padding-top: 0;
+      margin-bottom: 18px;
+      padding: 24px;
+      background: #f6f9fd;
+      border: 1px solid #cdddea;
+      border-radius: 12px;
     }
 
     .publication-item:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
+      margin-bottom: 0;
     }
 
     .publication-thumb {
@@ -268,51 +265,124 @@
 
     .publication-content {
       min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 0.875rem;
+      line-height: 1.6;
+      color: #485c73;
     }
 
     .publication-title {
+      margin: 0;
+      font-size: 1.0625rem;
+      line-height: 1.5;
+      letter-spacing: -0.012em;
+      text-wrap: pretty;
       font-weight: 700;
-      color: #172033;
+      color: #17243a;
     }
 
-    .publication-meta {
+    .publication-title a {
+      color: inherit;
+      text-underline-offset: 3px;
+    }
+
+    .publication-title a:hover,
+    .publication-title a:focus-visible {
+      color: var(--accent-dark);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+    }
+
+    .publication-title svg {
+      width: 0.86em;
+      height: 0.86em;
+      color: var(--accent-dark);
+    }
+
+    .publication-authors,
+    .publication-journal {
+      margin: 7px 0 0;
+    }
+
+    .publication-authors strong,
+    .publication-journal em,
+    .publication-citations b {
+      color: #17243a;
+    }
+
+    .publication-links,
+    .publication-meta,
+    .publication-labels {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 4px 10px;
-      margin-top: 8px;
-      font-size: 0.92rem;
-      color: var(--muted);
+      gap: 6px;
+    }
+
+    .publication-meta {
+      justify-content: space-between;
+      margin-top: 15px;
+      padding-top: 13px;
+      border-top: 1px solid #cdddea;
+      font: 500 0.8125rem/1.45 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .publication-labels {
+      min-width: 0;
+    }
+
+    .publication-citations {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    .publication-citations svg {
+      width: 1.06em;
+      height: 1.06em;
+    }
+
+    .publication-citations b {
+      font-size: 1.1em;
     }
 
     .journal-index {
-      overflow-wrap: anywhere;
-      padding: 2px 7px;
-      border: 1px solid #bfd5ec;
-      border-radius: 5px;
-      background: #e8f2fd;
-      color: var(--accent-dark);
-      font: 700 0.72rem/1.3 system-ui, sans-serif;
-      letter-spacing: 0.045em;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: #e3eefb;
+      color: #215d97;
+      font-size: 0.9em;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: 0.025em;
       text-decoration: none;
     }
 
-    .journal-index--esci {
-      border-color: #b4dbd1;
-      background: #e4f5f0;
-      color: #186558;
+    .journal-quartile {
+      background: #e9eef4;
+      color: #485c73;
     }
 
     .publication-links {
-      margin-top: 8px;
-      font-size: 0.92rem;
+      gap: 4px 16px;
+      margin-top: 13px;
+      font-size: 0.8125rem;
     }
 
     .publication-links a {
-      margin-right: 12px;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      color: #215d97;
+      gap: 5px;
+    }
+
+    @media (pointer: coarse) {
+      .publication-links a { min-height: 44px; }
+      .publication-links { margin-top: 5px; }
+      .publication-links + .publication-meta { margin-top: 6px; }
     }
 
     .status-message {
@@ -414,8 +484,9 @@
 
     @media (max-width: 760px) {
       .publication-item {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 14px;
+        padding: 18px 16px;
       }
 
       .publication-thumb {
@@ -645,6 +716,18 @@ body footer {
 }
 
 @media (max-width: 480px) {
+  .publication-item {
+    padding: 16px 13px;
+  }
+
+  .publication-labels {
+    gap: 4px;
+  }
+
+  .journal-index {
+    padding-inline: 7px;
+  }
+
   .publication-trends {
     padding: 20px 8px 16px;
   }
@@ -1129,17 +1212,12 @@ body footer {
         .replaceAll("'", "&#039;");
     }
 
-    function normaliseDOI(doi) {
-      if (!doi) return "";
+    function formatTitle(pub, title) {
+      const doi = doiKey(pub.doi);
+      if (!/^10\.\d{4,9}\/\S+$/.test(doi)) return title;
 
-      const cleanDOI = String(doi).trim();
-
-      if (!cleanDOI) return "";
-      if (cleanDOI.startsWith("http://") || cleanDOI.startsWith("https://")) {
-        return cleanDOI;
-      }
-
-      return `https://doi.org/${cleanDOI}`;
+      const path = doi.split("/").map(encodeURIComponent).join("/");
+      return `<a href="https://doi.org/${escapeHTML(path)}" target="_blank" rel="noopener noreferrer">${title}&nbsp;<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5 12 4M4.5 4H12v7.5"/></svg></a>`;
     }
 
     function normalisePDFPath(pdf) {
@@ -1281,23 +1359,14 @@ body footer {
       lightboxImage.removeAttribute("src");
     }
 
-    function formatPublicationLinks(pub) {
+    function formatPublicationLinks(pub, details) {
       const links = [];
 
-      const doiURL = normaliseDOI(pub.doi);
-      if (doiURL) {
-        links.push(`
-          <a href="${escapeHTML(doiURL)}" target="_blank" rel="noopener noreferrer">
-            <i class="fa-solid fa-link"></i> DOI
-          </a>
-        `);
-      }
-
-      const pdfURL = normalisePDFPath(pub.pdf);
+      const pdfURL = normalisePDFPath(details.pdf || pub.pdf);
       if (pdfURL && isPDFLink(pdfURL)) {
         links.push(`
           <a href="${escapeHTML(pdfURL)}" target="_blank" rel="noopener noreferrer">
-            <i class="fa-regular fa-file-pdf"></i> PDF
+            <i class="fa-regular fa-file-pdf" aria-hidden="true"></i> PDF
           </a>
         `);
       }
@@ -1305,7 +1374,7 @@ body footer {
       getPublicationAttachments(pub).forEach(attachment => {
         links.push(`
           <a href="${escapeHTML(attachment.href)}" target="_blank" rel="noopener noreferrer" download>
-            <i class="fa-solid fa-paperclip"></i> ${escapeHTML(attachment.label)}
+            <i class="fa-solid fa-paperclip" aria-hidden="true"></i> ${escapeHTML(attachment.label)}
           </a>
         `);
       });
@@ -1313,55 +1382,83 @@ body footer {
       return links.length ? `<div class="publication-links">${links.join("")}</div>` : "";
     }
 
-    // Edit data/journal-indexes.json independently of the daily Scholar export.
+    // DOI-keyed display metadata lives outside the daily Scholar export.
     const journalIndexes = new Map();
+    const publicationDetails = new Map();
 
     function doiKey(doi) {
       return String(doi || "").trim().toLowerCase()
         .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/, "");
     }
 
-    async function loadJournalIndexes() {
+    async function loadDoiData(filename, target) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 5000);
       try {
-        const response = await fetch("./data/journal-indexes.json", {
+        const response = await fetch(`./data/${filename}`, {
           cache: "no-store", signal: controller.signal
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const labels = await response.json();
-        if (!labels || typeof labels !== "object" || Array.isArray(labels)) {
-          throw new Error("Expected a JSON object mapping DOIs to labels");
+        const records = await response.json();
+        if (!records || typeof records !== "object" || Array.isArray(records)) {
+          throw new Error("Expected a JSON object keyed by DOI");
         }
-        for (const [doi, label] of Object.entries(labels)) {
+        for (const [doi, value] of Object.entries(records)) {
           const key = doiKey(doi);
-          if (key && typeof label === "string" && label.trim()) {
-            journalIndexes.set(key, label.trim());
-          }
+          if (key && value) target.set(key, value);
         }
       } catch (error) {
-        console.warn("Journal labels unavailable. Check data/journal-indexes.json.", error);
+        console.warn(`Unable to read data/${filename}.`, error);
       } finally {
         clearTimeout(timeout);
       }
+    }
+
+    function formatAuthors(pub, details) {
+      const names = Array.isArray(details.authors) && details.authors.length
+        ? details.authors : String(pub.authors || "").split(",");
+      return names.map(name => String(name).trim()).filter(Boolean).map(name => {
+        const text = escapeHTML(name).replace(/ /g, "&nbsp;");
+        return name === "Shun Li" ? `<strong>${text}</strong>` : text;
+      }).join(", ");
+    }
+
+    function formatJournal(pub, details, year) {
+      const source = String(pub.journal || "").trim();
+      const journal = details.journal || source.replace(/,?\s+\d{4}$/, "");
+      const pages = details.details || pub.pages;
+      const location = pages ? `, ${escapeHTML(pages)}` : "";
+      return journal ? `<em>${escapeHTML(journal)}</em>${location} (${escapeHTML(year)})` : "";
+    }
+
+    function formatLabel(label) {
+      const quartile = /^JCR\b/i.test(label) ? " journal-quartile" : "";
+      const description = label
+        .replace(/\s*&\s*/g, " & ")
+        .replace(/\bSSCI\b/gi, "Social Sciences Citation Index")
+        .replace(/\bAHCI\b/gi, "Arts & Humanities Citation Index")
+        .replace(/\bESCI\b/gi, "Emerging Sources Citation Index")
+        .replace(/\bJCR\b/gi, "Journal Citation Reports");
+      return `<abbr class="journal-index${quartile}" title="${escapeHTML(description)}">${escapeHTML(label)}</abbr>`;
     }
 
     function formatPublicationMeta(pub) {
       const index = journalIndexes.get(doiKey(pub.doi));
       const parts = [];
 
-      if (index) {
-        const variant = /^ESCI\b/i.test(index) ? " journal-index--esci" : "";
-        const description = index
-          .replace(/\bSSCI\b/gi, "Social Sciences Citation Index")
-          .replace(/\bAHCI\b/gi, "Arts & Humanities Citation Index")
-          .replace(/\bESCI\b/gi, "Emerging Sources Citation Index");
-        parts.push(`<abbr class="journal-index${variant}" title="${escapeHTML(description)}">${escapeHTML(index)}</abbr>`);
+      if (typeof index === "string") {
+        const labels = index.split(/[;；]/).map(s => s.trim()).filter(Boolean);
+        if (labels.length) {
+          parts.push(`<span class="publication-labels">${labels.map(formatLabel).join("")}</span>`);
+        }
       }
 
       const count = String(pub.citations ?? "").trim();
       if (/^\d+$/.test(count)) {
-        parts.push(`<span>Citations: ${count}</span>`);
+        parts.push(`<span class="publication-citations">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 5h7v8q0 5-6 7v-3q3-1 3-4H3zM14 5h7v8q0 5-6 7v-3q3-1 3-4h-4z"/>
+          </svg>Cited by <b>${count}</b></span>`);
       }
 
       return parts.length ? `<div class="publication-meta">${parts.join("")}</div>` : "";
@@ -1421,11 +1518,10 @@ body footer {
         html += `<div class="publication-year"><h3>${escapeHTML(year)}</h3><ul class="publication-list">`;
 
         grouped[year].forEach(pub => {
-          const authors = escapeHTML(pub.authors || "");
+          const details = publicationDetails.get(doiKey(pub.doi)) || {};
+          const authors = formatAuthors(pub, details);
           const title = escapeHTML(pub.title || "Untitled");
-          const journal = escapeHTML(pub.journal || "");
-          const pages = pub.pages ? `, ${escapeHTML(pub.pages)}` : "";
-          const yearText = escapeHTML(pub.year || year);
+          const journal = formatJournal(pub, details, year);
           const imageURL = getPublicationImage(pub);
 
           html += `
@@ -1449,13 +1545,10 @@ body footer {
               </div>
 
               <div class="publication-content">
-                <div>
-                  ${authors ? `${authors} ` : ""}(${yearText}).
-                  <span class="publication-title">${title}</span>.
-                  ${journal ? `<em>${journal}</em>${pages}.` : ""}
-                </div>
-
-                ${formatPublicationLinks(pub)}
+                <h4 class="publication-title">${formatTitle(pub, title)}</h4>
+                ${authors ? `<p class="publication-authors">${authors}</p>` : ""}
+                ${journal ? `<p class="publication-journal">${journal}</p>` : ""}
+                ${formatPublicationLinks(pub, details)}
                 ${formatPublicationMeta(pub)}
               </div>
             </li>
@@ -1512,7 +1605,10 @@ body footer {
     }
 
     async function loadPublications() {
-      const indexesReady = loadJournalIndexes();
+      const metadataReady = Promise.all([
+        loadDoiData("journal-indexes.json", journalIndexes),
+        loadDoiData("publication-details.json", publicationDetails),
+      ]);
       try {
         let response;
         const controller = new AbortController();
@@ -1531,7 +1627,7 @@ body footer {
         }
 
         const data = await response.json();
-        await indexesReady;
+        await metadataReady;
 
         if (!Array.isArray(data) || data.length === 0) {
           const cached = readCachedPublications();
@@ -1549,7 +1645,7 @@ body footer {
         renderPublications(data);
       } catch (error) {
         console.error("Error loading publications:", error);
-        await indexesReady;
+        await metadataReady;
 
         const cached = readCachedPublications();
 
